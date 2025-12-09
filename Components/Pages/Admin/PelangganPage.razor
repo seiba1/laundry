@@ -1,0 +1,201 @@
+﻿@page "/admin/pelanggan"
+@using laundry.Models
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Authorization
+
+@* PERUBAHAN 1: Izinkan admin DAN karyawan mengakses halaman ini *@
+@attribute [Authorize(Roles = "admin,karyawan")]
+
+@inject laundry.Models.LaundrypboContext DbContext
+@inject IJSRuntime JS
+
+<h3>Data Pelanggan</h3>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-primary text-white">
+                Tambah Pelanggan
+            </div>
+            <div class="card-body">
+                @* ID OTOMATIS *@
+                <div class="mb-3">
+                    <label>ID Pelanggan (Otomatis)</label>
+                    <input value="@pelangganBaru.Id" class="form-control bg-light" readonly />
+                </div>
+
+                <div class="mb-3">
+                    <label>Nama Pelanggan</label>
+                    <input @bind="pelangganBaru.Nama" class="form-control" placeholder="Nama Lengkap" />
+                </div>
+                <div class="mb-3">
+                    <label>Nomor HP</label>
+                    <input @bind="pelangganBaru.NoHp" class="form-control" placeholder="08xxxx" />
+                </div>
+                <div class="mb-3">
+                    <label>Alamat</label>
+                    <textarea @bind="pelangganBaru.Alamat" class="form-control" rows="3"></textarea>
+                </div>
+                <button class="btn btn-success w-100" @onclick="SimpanPelanggan">Simpan Data</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-body">
+
+                <div class="input-group mb-3">
+                    <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+                    <input type="text" class="form-control" placeholder="Cari nama atau no hp..."
+                           @bind="keywordPencarian"
+                           @bind:event="oninput"
+                           @onkeyup="CariData" />
+                </div>
+
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Nama</th>
+                            <th>No HP</th>
+                            @* Kolom Aksi hanya muncul judulnya, isinya nanti dikondisikan *@
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (listPelangganFiltered.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="4" class="text-center text-muted">Data tidak ditemukan.</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var item in listPelangganFiltered)
+                            {
+                                <tr>
+                                    <td><span class="badge bg-secondary">@item.Id</span></td>
+                                    <td>@item.Nama</td>
+                                    <td>@item.NoHp</td>
+                                    <td>
+                                        @* PERUBAHAN 2: Tombol Hapus HANYA untuk Admin *@
+                                        <AuthorizeView Roles="admin">
+                                            <Authorized>
+                                                <button class="btn btn-danger btn-sm" @onclick="() => HapusPelanggan(item)">
+                                                    Hapus
+                                                </button>
+                                            </Authorized>
+                                            <NotAuthorized>
+                                                @* Karyawan lihat strip saja *@
+                                                <span class="text-muted">-</span>
+                                            </NotAuthorized>
+                                        </AuthorizeView>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Pelanggan> listPelanggan = new List<Pelanggan>();
+    private List<Pelanggan> listPelangganFiltered = new List<Pelanggan>();
+    private Pelanggan pelangganBaru = new Pelanggan();
+    private string keywordPencarian = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+        await BuatIdOtomatis();
+    }
+
+    private async Task LoadData()
+    {
+        listPelanggan = await DbContext.Pelanggans.OrderByDescending(p => p.Id).ToListAsync();
+        listPelangganFiltered = listPelanggan;
+    }
+
+    private async Task BuatIdOtomatis()
+    {
+        var lastData = await DbContext.Pelanggans
+            .OrderByDescending(p => p.Id)
+            .FirstOrDefaultAsync();
+
+        if (lastData == null)
+        {
+            pelangganBaru.Id = "P001";
+        }
+        else
+        {
+            string angkaStr = lastData.Id.Substring(1);
+            if (int.TryParse(angkaStr, out int angka))
+            {
+                int newAngka = angka + 1;
+                pelangganBaru.Id = "P" + newAngka.ToString("D3");
+            }
+            else
+            {
+                pelangganBaru.Id = "P001";
+            }
+        }
+    }
+
+    private void CariData()
+    {
+        if (string.IsNullOrWhiteSpace(keywordPencarian))
+        {
+            listPelangganFiltered = listPelanggan;
+        }
+        else
+        {
+            listPelangganFiltered = listPelanggan
+                .Where(x => (x.Nama ?? "").ToLower().Contains(keywordPencarian.ToLower()) ||
+                            (x.NoHp ?? "").Contains(keywordPencarian))
+                .ToList();
+        }
+    }
+
+    private async Task SimpanPelanggan()
+    {
+        if (string.IsNullOrEmpty(pelangganBaru.Nama))
+        {
+            await JS.InvokeVoidAsync("alert", "Nama wajib diisi!");
+            return;
+        }
+
+        try
+        {
+            if (string.IsNullOrEmpty(pelangganBaru.Id)) await BuatIdOtomatis();
+
+            DbContext.Pelanggans.Add(pelangganBaru);
+            await DbContext.SaveChangesAsync();
+
+            pelangganBaru = new Pelanggan();
+            await BuatIdOtomatis();
+            await LoadData();
+            CariData(); // Refresh filter
+        }
+        catch (Exception ex)
+        {
+            await JS.InvokeVoidAsync("alert", "Gagal simpan: " + ex.Message);
+        }
+    }
+
+    private async Task HapusPelanggan(Pelanggan item)
+    {
+        bool confirm = await JS.InvokeAsync<bool>("confirm", $"Hapus {item.Nama}?");
+        if (confirm)
+        {
+            DbContext.Pelanggans.Remove(item);
+            await DbContext.SaveChangesAsync();
+            await LoadData();
+            CariData();
+            await BuatIdOtomatis();
+        }
+    }
+}

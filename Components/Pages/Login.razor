@@ -1,0 +1,43 @@
+﻿@page "/login"
+@layout LoginLayout
+@inject NavigationManager Nav
+
+<div class="d-flex justify-content-center align-items-center vh-100">
+    <div class="card shadow-lg p-4 border-0" style="width: 400px; border-radius: 15px; background-color: rgba(255, 255, 255, 0.9);">
+
+        <h3 class="text-center mb-4" style="color: #555; font-weight: bold;">Laundry Login</h3>
+
+        @* --- PENTING: Gunakan form action ke API Controller --- *@
+        <form method="post" action="/api/auth/login">
+
+            <div class="mb-3">
+                <label class="form-label">Username</label>
+                @* name="username" harus sama dengan parameter di AuthController *@
+                <input type="text" name="username" class="form-control" placeholder="Masukkan username" required />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Password</label>
+                @* name="password" harus sama dengan parameter di AuthController *@
+                <input type="password" name="password" class="form-control" placeholder="Masukkan password" required />
+            </div>
+
+            @* Menangkap pesan error dari Controller *@
+            @if (!string.IsNullOrEmpty(Error))
+            {
+                <div class="alert alert-danger text-center">@Error</div>
+            }
+
+            <button type="submit" class="btn btn-primary w-100 py-2 mt-3" style="border-radius: 10px; font-weight: bold;">
+                Masuk Sekarang
+            </button>
+        </form>
+
+    </div>
+</div>
+
+@code {
+    // Menangkap parameter error dari URL (contoh: /login?error=Password Salah)
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+}

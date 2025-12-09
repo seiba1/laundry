@@ -1,0 +1,156 @@
+﻿@page "/transaksi/cetak/{Id:int}"
+@using laundry.Models
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Authorization
+
+@layout Layout.MainLayout
+@attribute [Authorize]
+
+@inject LaundrypboContext DbContext
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<PageTitle>Cetak Nota #@Id</PageTitle>
+
+@if (transaksi == null)
+{
+    <p>Memuat data nota...</p>
+}
+else
+{
+    <div class="nota-container">
+        <div class="nota-header">
+            <h3>LAUNDRY BERKAH</h3>
+            <p>Jl. Mawar No. 123, Surabaya</p>
+            <p>WA: 0812-3456-7890</p>
+            <hr class="garis-putus" />
+        </div>
+
+        <div class="nota-body">
+            <table style="width: 100%; font-size: 14px;">
+                <tr>
+                    <td>No. Nota</td>
+                    <td style="text-align: right; font-weight: bold;">#@transaksi.Id</td>
+                </tr>
+                <tr>
+                    <td>Tanggal</td>
+                    <td style="text-align: right;">@transaksi.TanggalMasuk.ToString("dd/MM/yy HH:mm")</td>
+                </tr>
+                <tr>
+                    <td>Pelanggan</td>
+                    <td style="text-align: right;">@(transaksi.Pelanggan?.Nama ?? "-")</td>
+                </tr>
+            </table>
+
+            <hr class="garis-putus" />
+
+            <div style="margin: 10px 0;">
+                <strong>@(transaksi.Layanan?.NamaLayanan ?? "-")</strong><br />
+                @transaksi.Berat Kg x Rp @((transaksi.Layanan?.Harga ?? 0).ToString("N0"))
+                <span style="float: right;">Rp @transaksi.TotalHarga.ToString("N0")</span>
+            </div>
+
+            <hr class="garis-putus" />
+
+            <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: 16px;">
+                <span>TOTAL</span>
+                <span>Rp @transaksi.TotalHarga.ToString("N0")</span>
+            </div>
+
+            <hr class="garis-putus" />
+        </div>
+
+        <div class="nota-footer">
+            <p>Terima Kasih atas kepercayaan Anda.</p>
+            <p><i>Barang yang tidak diambil > 30 hari<br>bukan tanggung jawab kami.</i></p>
+        </div>
+
+        <div class="no-print mt-4 text-center">
+            <button class="btn btn-primary" @onclick="CetakSekarang">
+                <i class="bi bi-printer-fill"></i> Cetak Nota
+            </button>
+            <button class="btn btn-secondary" @onclick="Kembali">
+                <i class="bi bi-arrow-left"></i> Kembali
+            </button>
+        </div>
+    </div>
+}
+
+<style>
+    .nota-container {
+        max-width: 350px;
+        margin: 20px auto;
+        padding: 20px;
+        border: 1px solid #ccc;
+        background: white;
+        font-family: 'Courier New', Courier, monospace;
+    }
+
+    .nota-header, .nota-footer {
+        text-align: center;
+    }
+
+    .garis-putus {
+        border-top: 1px dashed #000;
+        border-bottom: none;
+        margin: 10px 0;
+    }
+
+    /* PERBAIKAN DI SINI: Gunakan @@media bukan @@media */
+    @@media print {
+        .no-print, .sidebar, .top-row {
+            display: none !important;
+        }
+
+        body {
+            background-color: white;
+            margin: 0;
+        }
+
+        .nota-container {
+            border: none;
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            max-width: 100%;
+        }
+        /* Sembunyikan elemen layout bawaan Blazor */
+        .page, main, article {
+            display: block !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+    }
+</style>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Transaksi? transaksi;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Pastikan Include data Pelanggan & Layanan
+        transaksi = await DbContext.Transaksis
+            .Include(t => t.Pelanggan)
+            .Include(t => t.Layanan)
+            .FirstOrDefaultAsync(t => t.Id == Id);
+
+        if (transaksi == null)
+        {
+            await JS.InvokeVoidAsync("alert", "Nota tidak ditemukan!");
+            Nav.NavigateTo("/transaksi/riwayat");
+        }
+    }
+
+    private async Task CetakSekarang()
+    {
+        await JS.InvokeVoidAsync("print");
+    }
+
+    private void Kembali()
+    {
+        Nav.NavigateTo("/transaksi/riwayat");
+    }
+}

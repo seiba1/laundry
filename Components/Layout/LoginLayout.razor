@@ -1,0 +1,20 @@
+﻿@inherits LayoutComponentBase
+
+@* Container utama dengan background estetik *@
+<div class="login-layout">
+    <main class="d-flex justify-content-center align-items-center min-vh-100">
+        @Body
+    </main>
+</div>
+
+@* Style khusus untuk layout ini *@
+<style>
+    .login-layout {
+        /* Ganti warna di sini untuk background estetik */
+        /* Contoh: Gradient Pastel Biru-Ungu yang lembut */
+        background: linear-gradient(135deg, #00e5ff 0%, #1200ff 100%);
+        /* Atau warna solid aesthetic: #F3F4F6 */
+        min-height: 100vh;
+        width: 100%;
+    }
+</style>

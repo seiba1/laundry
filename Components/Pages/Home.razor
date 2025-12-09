@@ -1,0 +1,41 @@
+﻿@page "/"
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Nav
+
+<PageTitle>Home</PageTitle>
+
+<div class="text-center mt-5">
+    <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Loading...</span>
+    </div>
+    <p>Memeriksa status login...</p>
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        // 1. Cek status login user saat ini
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        // 2. Jika user BELUM login
+        if (user.Identity == null || !user.Identity.IsAuthenticated)
+        {
+            Nav.NavigateTo("/login");
+        }
+        // 3. Jika user SUDAH login
+        else
+        {
+            // Cek role dan arahkan ke halaman yang sesuai
+            if (user.IsInRole("admin"))
+            {
+                Nav.NavigateTo("/admin/pelanggan");
+            }
+            else
+            {
+                Nav.NavigateTo("/transaksi");
+            }
+        }
+    }
+}

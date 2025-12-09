@@ -1,0 +1,41 @@
+﻿@inherits LayoutComponentBase
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthStateProvider
+@using laundry.Authentication
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+        <div class="top-row px-4">
+            <AuthorizeView>
+                <Authorized>
+                    @* Ini muncul HANYA jika sudah login *@
+                    <span class="me-3">Halo, <b>@context.User.Identity.Name</b>!</span>
+
+                    @* Tombol Logout *@
+                    <a href="/api/auth/logout" class="btn btn-danger btn-sm">Logout</a>
+                </Authorized>
+                <NotAuthorized>
+                    @* Ini muncul jika BELUM login *@
+                    <a href="/login" class="btn btn-primary btn-sm">Login</a>
+                </NotAuthorized>
+            </AuthorizeView>
+        </div>
+
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div>
+
+@code {
+    private async Task Logout()
+    {
+        var customAuthStateProvider = (CustomAuthStateProvider)AuthStateProvider;
+        await customAuthStateProvider.UpdateAuthenticationState(null);
+        Nav.NavigateTo("/login", true);
+    }
+}

@@ -1,0 +1,23 @@
+﻿@using Microsoft.AspNetCore.Components.Authorization 
+
+@* PEMBUNGKUS UTAMA (WAJIB ADA) *@
+<CascadingAuthenticationState>
+    
+    <Router AppAssembly="@typeof(Program).Assembly">
+        <Found Context="routeData">
+            <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(Layout.MainLayout)">
+                <NotAuthorized>
+                    @* Kalau belum login maksa masuk admin, lempar ke login *@
+                    <RedirectToLogin />
+                </NotAuthorized>
+            </AuthorizeRouteView>
+        </Found>
+        <NotFound>
+            <PageTitle>Not found</PageTitle>
+            <LayoutView Layout="@typeof(Layout.MainLayout)">
+                <p role="alert">Maaf, halaman tidak ditemukan.</p>
+            </LayoutView>
+        </NotFound>
+    </Router>
+
+</CascadingAuthenticationState>

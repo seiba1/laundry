@@ -1,0 +1,210 @@
+﻿@page "/admin/users"
+@using laundry.Models
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Authorization
+
+@attribute [Authorize(Roles = "admin")]
+@inject LaundrypboContext DbContext
+@inject IJSRuntime JS
+
+<h3><i class="bi bi-person-badge-fill me-2"></i>Manajemen Pengguna (Karyawan)</h3>
+
+<div class="row mt-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-dark text-white">
+                @(userBaru.IdUser == 0 ? "Tambah Karyawan Baru" : "Edit Karyawan")
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label>Nama Lengkap</label>
+                    <input @bind="userBaru.NamaLengkap" class="form-control" placeholder="Nama Karyawan" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Username (Login)</label>
+                    <input @bind="userBaru.Username" class="form-control" placeholder="Username unik" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Password</label>
+                    <input @bind="userBaru.Password" type="text" class="form-control" placeholder="Password" />
+                </div>
+
+                <div class="mb-3">
+                    <label>No. Telepon</label>
+                    <input @bind="userBaru.NoTelepon" class="form-control" placeholder="08xxxxx" />
+                </div>
+
+                @* --- PERUBAHAN DI SINI: JABATAN DIPATENKAN --- *@
+                <div class="mb-3">
+                    <label>Jabatan (Role)</label>
+                    @* Input ini dimatikan (readonly) dan isinya pasti Karyawan *@
+                    <input value="Karyawan" class="form-control bg-light" readonly />
+                </div>
+                @* --------------------------------------------- *@
+
+                <div class="d-grid gap-2">
+                    <button class="btn btn-success" @onclick="SimpanUser">
+                        <i class="bi bi-save"></i> Simpan
+                    </button>
+                    @if (userBaru.IdUser != 0)
+                    {
+                        <button class="btn btn-secondary" @onclick="ResetForm">Batal Edit</button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Nama</th>
+                            <th>Username</th>
+                            <th>No. HP</th>
+                            <th>Role</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var u in listUser)
+                        {
+                            <tr>
+                                <td>@u.NamaLengkap</td>
+                                <td><span class="badge bg-light text-dark">@u.Username</span></td>
+                                <td>@u.NoTelepon</td>
+                                <td>
+                                    @if (u.Role == "admin")
+                                    {
+                                        <span class="badge bg-danger">ADMIN</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-primary">KARYAWAN</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (u.Username != "admin")
+                                    {
+                                        <button class="btn btn-warning btn-sm me-1" @onclick="() => EditUser(u)">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button class="btn btn-danger btn-sm" @onclick="() => HapusUser(u)">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted text-small">Akun Utama</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<User> listUser = new List<User>();
+    private User userBaru = new User();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+        // Default role diset ke karyawan saat awal
+        userBaru.Role = "karyawan";
+    }
+
+    private async Task LoadData()
+    {
+        listUser = await DbContext.Users.OrderBy(u => u.NamaLengkap).ToListAsync();
+    }
+
+    private async Task SimpanUser()
+    {
+        if (string.IsNullOrEmpty(userBaru.NamaLengkap) ||
+            string.IsNullOrEmpty(userBaru.Username) ||
+            string.IsNullOrEmpty(userBaru.Password))
+        {
+            await JS.InvokeVoidAsync("alert", "Lengkapi semua data!");
+            return;
+        }
+
+        if (userBaru.IdUser == 0)
+        {
+            bool cekUsername = await DbContext.Users.AnyAsync(u => u.Username == userBaru.Username);
+            if (cekUsername)
+            {
+                await JS.InvokeVoidAsync("alert", "Username sudah dipakai!");
+                return;
+            }
+        }
+
+        // --- PAKSA ROLE JADI KARYAWAN ---
+        // Jika user ini adalah "admin" (akun utama), jangan ubah rolenya.
+        // Tapi jika user baru atau user lain, paksa jadi karyawan.
+        if (userBaru.Username.ToLower() != "admin")
+        {
+            userBaru.Role = "karyawan";
+        }
+        // --------------------------------
+
+        try
+        {
+            if (userBaru.IdUser == 0)
+            {
+                DbContext.Users.Add(userBaru);
+            }
+            else
+            {
+                DbContext.Users.Update(userBaru);
+            }
+
+            await DbContext.SaveChangesAsync();
+            await JS.InvokeVoidAsync("alert", "Data berhasil disimpan!");
+            ResetForm();
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            await JS.InvokeVoidAsync("alert", "Gagal: " + ex.Message);
+        }
+    }
+
+    private void EditUser(User u)
+    {
+        userBaru = new User
+        {
+            IdUser = u.IdUser,
+            NamaLengkap = u.NamaLengkap,
+            Username = u.Username,
+            Password = u.Password,
+            NoTelepon = u.NoTelepon,
+            Role = u.Role
+        };
+    }
+
+    private async Task HapusUser(User u)
+    {
+        bool confirm = await JS.InvokeAsync<bool>("confirm", $"Yakin hapus akun {u.NamaLengkap}?");
+        if (confirm)
+        {
+            DbContext.Users.Remove(u);
+            await DbContext.SaveChangesAsync();
+            await LoadData();
+        }
+    }
+
+    private void ResetForm()
+    {
+        userBaru = new User();
+        userBaru.Role = "karyawan"; // Reset pasti ke karyawan
+    }
+}

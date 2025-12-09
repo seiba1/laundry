@@ -1,0 +1,79 @@
+﻿@using Microsoft.AspNetCore.Components.Authorization
+
+<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">Laundry App</a>
+    </div>
+</div>
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="flex-column">
+
+        @* MENU KHUSUS YANG SUDAH LOGIN *@
+        <AuthorizeView>
+            <Authorized>
+
+                @* Menu ini hanya muncul jika role = admin *@
+                <AuthorizeView Roles="admin" Context="authContext">
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="admin/dashboard">
+                            <span class="bi bi-speedometer2" aria-hidden="true"></span> Dashboard
+                        </NavLink>
+                    </div>
+                    
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="admin/layanan">
+                            <span class="bi bi-tag-fill" aria-hidden="true"></span> Paket Laundry
+                        </NavLink>
+                    </div>
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="admin/laporan">
+                            <span class="bi bi-file-earmark-bar-graph" aria-hidden="true"></span> Laporan Bulanan
+                        </NavLink>
+                    </div>
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="admin/users">
+                            <span class="bi bi-person-badge-fill" aria-hidden="true"></span> Data Karyawan
+                        </NavLink>
+                    </div>
+                </AuthorizeView>
+
+                @* Menu Transaksi (Bisa Admin & Pegawai) *@
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="transaksi" Match="NavLinkMatch.All">
+                        <span class="bi bi-cart-plus-fill" aria-hidden="true"></span> Transaksi Baru
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/pelanggan">
+                        <span class="bi bi-people-fill" aria-hidden="true"></span> Data Pelanggan
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="transaksi/riwayat">
+                        <span class="bi bi-clock-history" aria-hidden="true"></span> Riwayat Laundry
+                    </NavLink>
+                </div>
+
+                @* Tombol Logout *@
+                <div class="nav-item px-3 mt-4">
+                    <a class="nav-link text-danger" href="/api/auth/logout">
+                        <span class="bi bi-box-arrow-right" aria-hidden="true"></span> Logout
+                    </a>
+                </div>
+
+            </Authorized>
+            <NotAuthorized>
+                @* Jika belum login, munculkan tombol Login *@  
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="login">
+                        <span class="bi bi-person-fill" aria-hidden="true"></span> Login
+                    </NavLink>
+                </div>
+            </NotAuthorized>
+        </AuthorizeView>
+
+    </nav>
+</div>

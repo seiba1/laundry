@@ -1,0 +1,217 @@
+﻿@page "/admin/laporan"
+@using laundry.Models
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Authorization
+@using System.Globalization
+
+@attribute [Authorize(Roles = "admin")]
+@inject LaundrypboContext DbContext
+@inject IJSRuntime JS
+
+<PageTitle>Laporan Keuangan</PageTitle>
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 no-print">
+        <h3><i class="bi bi-file-earmark-bar-graph me-2"></i>Laporan Keuangan</h3>
+    </div>
+
+    <div class="card shadow-sm mb-4 no-print">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label">Pilih Bulan</label>
+                    <select @bind="selectedMonth" class="form-select">
+                        <option value="1">Januari</option>
+                        <option value="2">Februari</option>
+                        <option value="3">Maret</option>
+                        <option value="4">April</option>
+                        <option value="5">Mei</option>
+                        <option value="6">Juni</option>
+                        <option value="7">Juli</option>
+                        <option value="8">Agustus</option>
+                        <option value="9">September</option>
+                        <option value="10">Oktober</option>
+                        <option value="11">November</option>
+                        <option value="12">Desember</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Pilih Tahun</label>
+                    <select @bind="selectedYear" class="form-select">
+                        @for (int i = DateTime.Now.Year; i >= 2023; i--)
+                        {
+                            <option value="@i">@i</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <button class="btn btn-primary w-100" @onclick="LoadData">
+                        <i class="bi bi-search me-1"></i> Tampilkan Data
+                    </button>
+                </div>
+                <div class="col-md-3 text-end">
+                    <button class="btn btn-secondary w-100" @onclick="CetakLaporan">
+                        <i class="bi bi-printer me-1"></i> Cetak PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="laporan-print-area">
+        
+        <div class="text-center mb-4 show-print-only" style="display:none;">
+            <h2>LAUNDRY BERKAH</h2>
+            <h4>Laporan Pendapatan Bulanan</h4>
+            <p>Periode: @NamaBulan(selectedMonth) @selectedYear</p>
+            <hr />
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="alert alert-success d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-cash-stack me-2"></i>Total Pendapatan:</span>
+                    <strong class="fs-4">Rp @TotalPendapatan.ToString("N0")</strong>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="alert alert-info d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-basket me-2"></i>Total Transaksi:</span>
+                    <strong class="fs-4">@listTransaksi.Count</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <table class="table table-bordered table-striped mb-0">
+                    <thead class="table-dark text-center">
+                        <tr>
+                            <th>Tgl</th>
+                            <th>No. Nota</th>
+                            <th>Pelanggan</th>
+                            <th>Layanan</th>
+                            <th>Berat</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (listTransaksi.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="6" class="text-center p-3">Tidak ada data pada bulan ini.</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var t in listTransaksi)
+                            {
+                                <tr>
+                                    <td class="text-center">@t.TanggalMasuk.ToString("dd/MM")</td>
+                                    <td class="text-center">#@t.Id</td>
+                                    <td>@(t.Pelanggan?.Nama ?? "-")</td>
+                                    <td>@(t.Layanan?.NamaLayanan ?? "-")</td>
+                                    <td class="text-center">@t.Berat Kg</td>
+                                    <td class="text-end fw-bold">Rp @t.TotalHarga.ToString("N0")</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                    @if (listTransaksi.Count > 0)
+                    {
+                        <tfoot class="table-light fw-bold">
+                            <tr>
+                                <td colspan="5" class="text-end">GRAND TOTAL</td>
+                                <td class="text-end">Rp @TotalPendapatan.ToString("N0")</td>
+                            </tr>
+                        </tfoot>
+                    }
+                </table>
+            </div>
+        </div>
+        
+        <div class="show-print-only mt-5" style="display:none;">
+            <div style="float: right; text-align: center; width: 200px;">
+                <p>Surabaya, @DateTime.Now.ToString("dd MMMM yyyy")</p>
+                <br /><br /><br />
+                <p><strong>( Admin Laundry )</strong></p>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<style>
+    /* CSS UNTUK MENGATUR TAMPILAN PRINT */
+    @@media print {
+        /* Sembunyikan elemen navigasi & filter */
+        .no-print, .sidebar, .top-row, .navbar {
+            display: none !important;
+        }
+
+        /* Tampilkan elemen khusus print (judul & ttd) */
+        .show-print-only {
+            display: block !important;
+        }
+
+        /* Atur layout kertas */
+        body {
+            background: white;
+            font-family: Arial, sans-serif;
+            color: black;
+        }
+
+        .laporan-print-area {
+            width: 100%;
+        }
+
+        .card, .alert {
+            border: 1px solid #000 !important; /* Tambah border agar jelas di kertas */
+            background: none !important;
+            color: black !important;
+        }
+        
+        /* Hilangkan warna background tabel saat print agar hemat tinta */
+        .table-dark {
+            background-color: #ddd !important;
+            color: black !important;
+        }
+    }
+</style>
+
+@code {
+    private int selectedMonth = DateTime.Now.Month;
+    private int selectedYear = DateTime.Now.Year;
+    private List<Transaksi> listTransaksi = new List<Transaksi>();
+    private decimal TotalPendapatan = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        // Query Database berdasarkan Bulan & Tahun
+        listTransaksi = await DbContext.Transaksis
+            .Include(t => t.Pelanggan)
+            .Include(t => t.Layanan)
+            .Where(t => t.TanggalMasuk.Month == selectedMonth && t.TanggalMasuk.Year == selectedYear)
+            .OrderBy(t => t.TanggalMasuk)
+            .ToListAsync();
+
+        // Hitung Total Uang
+        TotalPendapatan = listTransaksi.Sum(t => t.TotalHarga);
+    }
+
+    private async Task CetakLaporan()
+    {
+        await JS.InvokeVoidAsync("print");
+    }
+
+    // Helper untuk mengubah angka bulan jadi nama (1 -> Januari)
+    private string NamaBulan(int bulan)
+    {
+        return new DateTime(2024, bulan, 1).ToString("MMMM", new CultureInfo("id-ID"));
+    }
+}

@@ -1,0 +1,163 @@
+﻿@page "/transaksi/riwayat"
+@using laundry.Models
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Authorization
+
+@attribute [Authorize]
+@inject LaundrypboContext DbContext
+@inject IJSRuntime JS
+
+<PageTitle>Riwayat Transaksi</PageTitle>
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3><i class="bi bi-clock-history me-2"></i>Riwayat Transaksi</h3>
+        <a href="transaksi" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-1"></i> Transaksi Baru
+        </a>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body">
+
+            @if (listTransaksi == null)
+            {
+                <div class="text-center p-5">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p class="mt-2">Memuat data...</p>
+                </div>
+            }
+            else if (listTransaksi.Count == 0)
+            {
+                <div class="alert alert-info text-center">
+                    Belum ada data transaksi. Silakan input transaksi baru.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>No. Nota</th>
+                                <th>Tanggal</th>
+                                <th>Pelanggan</th>
+                                <th>Paket</th>
+                                <th>Berat</th>
+                                <th>Total</th>
+                                <th>Status</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in listTransaksi)
+                            {
+                                <tr>
+                                    <td><span class="badge bg-secondary">#@item.Id</span></td>
+                                    <td>@item.TanggalMasuk.ToString("dd MMM yyyy HH:mm")</td>
+                                    <td>
+                                        @* Mengambil Nama dari relasi Pelanggan *@
+                                        <strong>@(item.Pelanggan?.Nama ?? "-")</strong>
+                                        <br />
+                                        <small class="text-muted">@(item.Pelanggan?.NoHp ?? "")</small>
+                                    </td>
+                                    <td>
+                                        @* Mengambil Nama dari relasi Layanan *@
+                                        @(item.Layanan?.NamaLayanan ?? "-")
+                                    </td>
+                                    <td>@item.Berat Kg</td>
+                                    <td class="fw-bold text-success">
+                                        Rp @item.TotalHarga.ToString("N0")
+                                    </td>
+                                    <td>
+                                        @* Badge warna-warni sesuai status *@
+                                        <span class="badge @GetWarnaStatus(item.Status)">
+                                            @item.Status
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group">
+
+                                            @* --- TAMBAHKAN TOMBOL INI (WARNA KUNING/ORANGE) --- *@
+                                            <a href="transaksi/cetak/@item.Id" class="btn btn-outline-warning btn-sm" title="Cetak Nota">
+                                                <i class="bi bi-printer"></i>
+                                            </a>
+                                            @* -------------------------------------------------- *@
+
+                                            <button class="btn btn-outline-primary btn-sm" title="Update Status"
+                                                    @onclick="() => GantiStatus(item)">
+                                                <i class="bi bi-arrow-repeat"></i>
+                                            </button>
+
+                                            <button class="btn btn-outline-danger btn-sm" title="Hapus"
+                                                    @onclick="() => HapusTransaksi(item)">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Transaksi> listTransaksi;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        // INCLUDE: Sangat Penting!
+        // Agar data Pelanggan dan Layanan ikut terbawa (JOIN tabel)
+        listTransaksi = await DbContext.Transaksis
+            .Include(t => t.Pelanggan)
+            .Include(t => t.Layanan)
+            .OrderByDescending(t => t.Id) // Urutkan dari yang terbaru
+            .ToListAsync();
+    }
+
+    // Fungsi Ganti Status Berputar: Baru -> Proses -> Selesai -> Diambil
+    private async Task GantiStatus(Transaksi item)
+    {
+        if (item.Status == "Baru") item.Status = "Proses";
+        else if (item.Status == "Proses") item.Status = "Selesai";
+        else if (item.Status == "Selesai") item.Status = "Diambil";
+        else if (item.Status == "Diambil") item.Status = "Baru"; // Opsional: putar balik
+
+        // Simpan perubahan ke database
+        DbContext.Transaksis.Update(item);
+        await DbContext.SaveChangesAsync();
+    }
+
+    private async Task HapusTransaksi(Transaksi item)
+    {
+        bool confirm = await JS.InvokeAsync<bool>("confirm", $"Yakin hapus transaksi #{item.Id} milik {item.Pelanggan?.Nama}?");
+        if (confirm)
+        {
+            DbContext.Transaksis.Remove(item);
+            await DbContext.SaveChangesAsync();
+            await LoadData(); // Refresh tabel
+        }
+    }
+
+    // Helper untuk warna badge
+    private string GetWarnaStatus(string status)
+    {
+        return status switch
+        {
+            "Baru" => "bg-secondary",
+            "Proses" => "bg-warning text-dark",
+            "Selesai" => "bg-success",
+            "Diambil" => "bg-info text-dark",
+            _ => "bg-light text-dark"
+        };
+    }
+}

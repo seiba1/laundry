@@ -1,0 +1,159 @@
+﻿@page "/admin/layanan"
+@using laundry.Models
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Authorization
+
+@attribute [Authorize(Roles = "admin")]
+@inject laundry.Models.LaundrypboContext DbContext
+@inject IJSRuntime JS
+
+<h3>Daftar Paket & Layanan</h3>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-success text-white">
+                Tambah Layanan Baru
+            </div>
+            <div class="card-body">
+                @* --- ID OTOMATIS (READONLY) --- *@
+                <div class="mb-3">
+                    <label>ID Layanan (Otomatis)</label>
+                    <input value="@layananBaru.Id" class="form-control bg-light" readonly />
+                </div>
+
+                <div class="mb-3">
+                    <label>Nama Layanan</label>
+                    <input @bind="layananBaru.NamaLayanan" class="form-control" placeholder="Contoh: Cuci Kiloan" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Harga (Rp)</label>
+                    <input @bind="layananBaru.Harga" type="number" class="form-control" placeholder="0" />
+                </div>
+
+                <button class="btn btn-success w-100" @onclick="SimpanLayanan">Simpan Paket</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Layanan</th>
+                            <th>Harga</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in listLayanan)
+                        {
+                            <tr>
+                                <td><span class="badge bg-secondary">@item.Id</span></td>
+                                <td>@item.NamaLayanan</td>
+                                <td>Rp @item.Harga.ToString("N0")</td>
+                                <td>
+                                    <button class="btn btn-danger btn-sm" @onclick="() => HapusLayanan(item)">Hapus</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Layanan> listLayanan = new List<Layanan>();
+    private Layanan layananBaru = new Layanan();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+        await BuatIdOtomatis(); // Generate ID saat halaman pertama kali dibuka
+    }
+
+    private async Task LoadData()
+    {
+        // Urutkan berdasarkan ID agar rapi
+        listLayanan = await DbContext.Layanans.OrderBy(x => x.Id).ToListAsync();
+    }
+
+    // --- LOGIKA ID OTOMATIS (L001, L002, dst) ---
+    private async Task BuatIdOtomatis()
+    {
+        // 1. Ambil data terakhir dari database (urutkan dari yang terbesar/terbaru)
+        var lastData = await DbContext.Layanans
+            .OrderByDescending(p => p.Id)
+            .FirstOrDefaultAsync();
+
+        if (lastData == null)
+        {
+            // Jika database masih kosong, mulai dari L001
+            layananBaru.Id = "L001";
+        }
+        else
+        {
+            // 2. Ambil angkanya saja. Substring(1) artinya buang huruf pertama ('L')
+            // Contoh: "L005" -> diambil "005"
+            string angkaStr = lastData.Id.Substring(1);
+
+            if (int.TryParse(angkaStr, out int angka))
+            {
+                // 3. Tambah 1 angkanya
+                int newAngka = angka + 1;
+
+                // 4. Gabungkan lagi dengan format 'L' + 3 digit angka (L006)
+                layananBaru.Id = "L" + newAngka.ToString("D3");
+            }
+            else
+            {
+                // Jaga-jaga jika ada ID yang formatnya aneh, reset ke L001
+                layananBaru.Id = "L001";
+            }
+        }
+    }
+
+    private async Task SimpanLayanan()
+    {
+        if (string.IsNullOrEmpty(layananBaru.NamaLayanan))
+        {
+            await JS.InvokeVoidAsync("alert", "Nama Layanan wajib diisi!");
+            return;
+        }
+
+        try
+        {
+            // Pastikan ID terisi (jaga-jaga)
+            if (string.IsNullOrEmpty(layananBaru.Id)) await BuatIdOtomatis();
+
+            DbContext.Layanans.Add(layananBaru);
+            await DbContext.SaveChangesAsync();
+
+            // Reset Form & Generate ID Baru
+            layananBaru = new Layanan();
+            await BuatIdOtomatis();
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            await JS.InvokeVoidAsync("alert", "Gagal simpan: " + ex.Message);
+        }
+    }
+
+    private async Task HapusLayanan(Layanan item)
+    {
+        if (await JS.InvokeAsync<bool>("confirm", "Hapus layanan ini?"))
+        {
+            DbContext.Layanans.Remove(item);
+            await DbContext.SaveChangesAsync();
+            await LoadData();
+            await BuatIdOtomatis(); // Update ID calon data baru
+        }
+    }
+}
